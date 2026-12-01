@@ -52,7 +52,7 @@ app.get('/reserva', (req, res) => {
 // "Banco" de veículos (array em memória)
 const veiculos = [];
 
-const STATUS_Veiculo = ['disponivel', 'reservado', 'em_manutencao'];
+const STATUS_Veiculos = ['disponivel', 'reservado', 'em_manutencao'];
 // Cadastrar veículo
 app.post('/veiculos', (req, res) => {
   const { placa, modelo, ano, quilometragem, status } = req.body;
@@ -60,8 +60,8 @@ app.post('/veiculos', (req, res) => {
   if (!placa || !modelo) {
     return res.status(400).json({ error: 'Placa e modelo são obrigatórios' });
   }
-  if (status && !STATUS_Veiculo.includes(status)){
-    return res.status(400).json({error: 'Status invalido. Use: ' + STATUS_Veiculo.join(',  ')});
+  if (status && !STATUS_Veiculos.includes(status)){
+    return res.status(400).json({error: 'Status invalido. Use: ' + STATUS_Veiculos.join(',  ')});
   }
 
   const placaExiste = veiculos.some(v => v.placa === placa.toUpperCase());
