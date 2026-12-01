@@ -1,9 +1,9 @@
-import cors from "cors";
-app.use(cors());
-
 const express = require("express");
+const cors = require("cors");
+
 const app = express();
 app.use(express.json());
+app.use(cors());
 
 
 // ==================== RESERVAS ====================
@@ -52,12 +52,16 @@ app.get('/reserva', (req, res) => {
 // "Banco" de veículos (array em memória)
 const veiculos = [];
 
+const STATUS_Veiculo = ['disponivel', 'reservado', 'em_manutencao'];
 // Cadastrar veículo
 app.post('/veiculos', (req, res) => {
-  const { placa, modelo, ano, quilometragem } = req.body;
+  const { placa, modelo, ano, quilometragem, status } = req.body;
 
   if (!placa || !modelo) {
     return res.status(400).json({ error: 'Placa e modelo são obrigatórios' });
+  }
+  if (status && !STATUS_Veiculo.includes(status)){
+    return res.status(400).json({error: 'Status invalido. Use: ' + STATUS_Veiculo.join(',  ')});
   }
 
   const placaExiste = veiculos.some(v => v.placa === placa.toUpperCase());
@@ -71,7 +75,7 @@ app.post('/veiculos', (req, res) => {
     modelo,
     ano,
     quilometragem: quilometragem || 0,
-    status: 'disponivel'
+    status: status || 'disponivel'
   };
 
   veiculos.push(veiculo);
