@@ -1,9 +1,12 @@
-const express = require("express");
-const cors = require("cors");
+import express from "express";
+import cors from "cors";
+import { veiculoSchema } from "./schemas/veiculo.js";
+import { validar } from "./middlewares/validar.js";
+
 
 const app = express();
-app.use(express.json());
 app.use(cors());
+app.use(express.json());
 
 
 // ==================== RESERVAS ====================
@@ -12,7 +15,7 @@ const reserva = [];
 
 
 function conflito(veiculoId, inicio, fim){
-    return reserva.some(r => 
+    return reserva.some(r =>
         r.veiculoId === veiculoId &&
         inicio < r.fim &&
         fim > r.inicio
@@ -26,14 +29,14 @@ app.post('/reserva', (req, res) => {
     if (!veiculoId || !inicio || !usuario || !fim) {
         return res.status(400).json({ error: 'Campos obrigatórios não preenchidos' });
     }
-    
+
     const ini = new Date(inicio);
     const fi = new Date(fim);
-    
+
     if (ini >= fi) {
         return res.status(400).json({ error: 'Data de início deve ser anterior à data de fim' });
     }
-    
+
     if (conflito(veiculoId, ini, fi)) {
         return res.status(400).json({ error: 'Conflito de reserva' });
     }
@@ -49,42 +52,112 @@ app.get('/reserva', (req, res) => {
 
 // ==================== VEÍCULOS ====================
 
-// "Banco" de veículos (array em memória)
-const veiculos = [];
+// "Banco" de veículos (array em memória), já com 3 veículos do guia
+const veiculos = [
+  { id: 1, modelo: "Fiat Strada",  placa: "ABC1D23", ano: 2022, status: "disponivel",    quilometragem: 0 },
+  { id: 2, modelo: "VW Gol",       placa: "EFG4H56", ano: 2020, status: "reservado",     quilometragem: 0 },
+  { id: 3, modelo: "Toyota Hilux", placa: "JKL7M89", ano: 2023, status: "em_manutencao", quilometragem: 0 }
+];
 
-const STATUS_Veiculos = ['disponivel', 'reservado', 'em_manutencao'];
-// Cadastrar veículo
-app.post('/veiculos', (req, res) => {
-  const { placa, modelo, ano, quilometragem, status } = req.body;
+// O id é gerado pelo servidor. Usamos um contador em vez de veiculos.length + 1,
+// porque depois de um DELETE o length diminui e o id se repetiria.
+let proximoId = 4;
 
-  if (!placa || !modelo) {
-    return res.status(400).json({ error: 'Placa e modelo são obrigatórios' });
+// Converte o :id da URL em número. Devolve null se não for um inteiro positivo (ex.: "abc").
+function lerId(texto) {
+  const id = Number(texto);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// GET /veiculos e GET /veiculos?status=disponivel
+app.get('/veiculos', (req, res) => {
+  const { status } = req.query;
+
+  // Sem filtro na URL: devolve todos
+  if (!status) {
+    return res.status(200).json(veiculos);
   }
-  if (status && !STATUS_Veiculos.includes(status)){
-    return res.status(400).json({error: 'Status invalido. Use: ' + STATUS_Veiculos.join(',  ')});
+
+  // Com filtro: devolve só os que têm aquele status
+  const filtrados = veiculos.filter(v => v.status === status);
+  res.status(200).json(filtrados);
+});
+
+// GET /veiculos/:id
+app.get('/veiculos/:id', (req, res) => {
+  const id = lerId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ erro: 'ID inválido' });
   }
 
-  const placaExiste = veiculos.some(v => v.placa === placa.toUpperCase());
+  const veiculo = veiculos.find(v => v.id === id);
+  if (!veiculo) {
+    return res.status(404).json({ erro: 'Veículo não encontrado' });
+  }
+
+  res.status(200).json(veiculo);
+});
+
+// POST /veiculos
+app.post('/veiculos', validar(veiculoSchema), (req, res) => {
+  const { modelo, placa, ano, status, quilometragem } = req.body;
+
+  const placaExiste = veiculos.some(v => v.placa === placa?.toUpperCase());
   if (placaExiste) {
-    return res.status(409).json({ error: 'Já existe um veículo com essa placa' });
+    return res.status(409).json({ erro: 'Já existe um veículo com essa placa' });
   }
-  // Criar objeto do veículo
+
   const veiculo = {
-    id: veiculos.length + 1,
-    placa: placa.toUpperCase(),
+    id: proximoId++,
     modelo,
+    placa: placa?.toUpperCase(),
     ano,
-    quilometragem: quilometragem || 0,
-    status: status || 'disponivel'
+    status,
+    quilometragem: quilometragem || 0
   };
 
   veiculos.push(veiculo);
-  res.status(201).json({ message: 'Veículo cadastrado com sucesso', veiculo });
+  res.status(201).json(veiculo);
 });
 
-// Listar veículos
-app.get('/veiculos', (req, res) => {
-  res.json(veiculos);
+// PUT /veiculos/:id
+app.put('/veiculos/:id', validar(veiculoSchema), (req, res) => {
+  const id = lerId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ erro: 'ID inválido' });
+  }
+
+  const veiculo = veiculos.find(v => v.id === id);
+  if (!veiculo) {
+    return res.status(404).json({ erro: 'Veículo não encontrado' });
+  }
+
+  const { modelo, placa, ano, status, quilometragem } = req.body;
+
+  // O id não muda; só os dados são substituídos
+  veiculo.modelo = modelo;
+  veiculo.placa = placa?.toUpperCase();
+  veiculo.ano = ano;
+  veiculo.status = status;
+  if (quilometragem !== undefined) veiculo.quilometragem = quilometragem;
+
+  res.status(200).json(veiculo);
+});
+
+// DELETE /veiculos/:id
+app.delete('/veiculos/:id', (req, res) => {
+  const id = lerId(req.params.id);
+  if (id === null) {
+    return res.status(400).json({ erro: 'ID inválido' });
+  }
+
+  const posicao = veiculos.findIndex(v => v.id === id);
+  if (posicao === -1) {
+    return res.status(404).json({ erro: 'Veículo não encontrado' });
+  }
+
+  veiculos.splice(posicao, 1);
+  res.status(200).json({ mensagem: 'Veículo removido' });
 });
 
 // ==================== MANUTENÇÕES ====================
@@ -263,7 +336,7 @@ app.get('/notificacoes', (req, res) => {
       }
     });
   });
-  
+
     // Avisos de CNH
   motoristas.forEach(m => {
     const cnh = statusCnh(m.validadeCnh);

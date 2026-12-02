@@ -1,5 +1,5 @@
 // VALIDAÇÃO :
-function validar(schema) {
+export function validar(schema) {
   return (req, res, next) => {
     const resultado = schema.safeParse(req.body);
 
@@ -17,5 +17,3 @@ function validar(schema) {
     next();
   };
 }
-
-module.exports = validar;

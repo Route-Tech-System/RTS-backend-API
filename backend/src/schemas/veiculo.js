@@ -1,11 +1,20 @@
-const {z} = require("zod");
+import { z } from "zod";
 
-const veiculoSchema = z.object({
-    nome: z.string().min(1, {message: "O nome do veículo é obrigatório."}),
-    placa: z.string().regex(/^[A-Z]{3}-\d{4}$/, {message: "A placa deve estar no formato ABC-1234."}),
-    modelo: z.string().min(1, {message: "O modelo do veículo é obrigatório."}),
-    ano: z.number().int().min(1900, {message: "O ano do veículo deve ser maior ou igual a 1900."}).max(new Date().getFullYear(), {message: "O ano do veículo não pode ser maior que o ano atual."}),
-    status: z.enum(["disponivel", "reservado", "manutenção"], {message: "O status do veículo é obrigatório."})
-})
+export const veiculoSchema = z.object({
+  modelo: z
+    .string({ message: "O modelo deve ter ao menos 3 caracteres" })
+    .min(3, { message: "O modelo deve ter ao menos 3 caracteres" }),
 
-module.exports = veiculoSchema;
+  placa: z
+    .string({ message: "A placa deve ter 7 caracteres" })
+    .length(7, { message: "A placa deve ter 7 caracteres" }),
+
+  ano: z
+    .number({ message: "O ano deve ser um número inteiro positivo" })
+    .int({ message: "O ano deve ser um número inteiro positivo" })
+    .positive({ message: "O ano deve ser um número inteiro positivo" }),
+
+  status: z.enum(["disponivel", "reservado", "em_manutencao"], {
+    message: "Status inválido",
+  }),
+});
